@@ -1,24 +1,19 @@
-#pragma once
-
-#include <cuda_runtime.h>
-#include <cstdio>
 #include <cublas_v2.h>
-#include <cstdlib>
 
 /**
-* Matrix size: M*K * K*N = M*N
-*/
+ * MxK @ KxN -> MxN
+ * C = alpha * (A @ B) + beta * C
+ */
 
-
-__global__ void sgemm_native(int M, int N, int K, float alpha, const float *A, const float *B, float beta, float *C) {
-  const uint x = blockDim.x * blockDim.x + threadIdx.x;
-  const uint y = blockDim.y * blockDim.y + threadIdx.y;
-
-  if (x < M && y < N) {
-    float tmp = 0;
-    for (int i = 0; i < K; i++) {
-      tmp += A[x * K + i] * B[i * N + y];
+__global__ void sgemm_naive_kernel(const float* A, const float* B, float* C, int M, int N, int K, float alpha, float beta) {
+    const uint x = blockIdx.x * blockDim.x + threadIdx.x;
+    const uint y = blockIdx.y * blockDim.y + threadIdx.y;
+    
+    if (x < M && y < N) {
+        float p = 0.0f;
+        for (int k = 0; k < K; k++) {
+            p += A[x * K + k] * B[k * N + y];
+        }
+        C[x * N + y] = alpha * p + beta * C[x * N + y];
     }
-    C[x * N + y] = alpha * tmp + beta * C[x * N + y];
-  }
 }
